@@ -1,0 +1,203 @@
+# ME7754 Q2 - CFD-Post export, NACA 2412 at 6 deg
+# GUI:   File > Load Results, then Session > Play Session
+# BATCH: cfdpost -batch cfdpost_export_me7754.cse yourcase_001.res
+COMMAND FILE:
+  CFX Post Version = 24.1
+END
+! $outdir = "D:/ME7754/post";
+
+LIBRARY:
+  CEL:
+    EXPRESSIONS:
+      CpPostExpr = Pressure/(0.5*1.187876 [kg m^-3]*(18.0 [m s^-1])^2)
+      d025Expr = (X-0.25 [m])*(-0.0604436)+(Y-0.0766901 [m])*0.9981716
+      d050Expr = (X-0.50 [m])*0.0741289+(Y-0.0723464 [m])*0.9972487
+      d075Expr = (X-0.75 [m])*0.1434607+(Y-0.0445512 [m])*0.9896560
+    END
+  END
+END
+USER SCALAR VARIABLE:Pressure Coefficient
+  Boundary Values = Conservative
+  Calculate Global Range = Off
+  Expression = CpPostExpr
+  Recipe = Expression
+  Variable to Copy = Pressure
+END
+! foreach $s ("025", "050", "075") {
+USER SCALAR VARIABLE:Wall Distance x$s
+  Boundary Values = Conservative
+  Calculate Global Range = Off
+  Expression = d${s}Expr
+  Recipe = Expression
+  Variable to Copy = Pressure
+END
+! }
+
+PLANE:MidPlane
+  Domain List = /DOMAIN GROUP:All Domains
+  Draw Faces = Off
+  Draw Lines = Off
+  Option = XY Plane
+  Plane Bound = None
+  Plane Type = Slice
+  Z = 0.1 [m]
+END
+POLYLINE:AirfoilMidLine
+  Boundary List = AirfoilWall
+  Colour = 0, 0, 0
+  Colour Mode = Constant
+  Domain List = /DOMAIN GROUP:All Domains
+  Line Width = 3
+  Location = /PLANE:MidPlane
+  Option = Boundary Intersection
+END
+! @bl = (
+!   ["025", "0.25 [m], 0.0766901 [m], 0.1 [m]", "0.2469778 [m], 0.1265986 [m], 0.1 [m]"],
+!   ["050", "0.50 [m], 0.0723464 [m], 0.1 [m]", "0.5037064 [m], 0.1222088 [m], 0.1 [m]"],
+!   ["075", "0.75 [m], 0.0445512 [m], 0.1 [m]", "0.7571730 [m], 0.0940340 [m], 0.1 [m]"]);
+! foreach $row (@bl) {
+!   ($s, $p1, $p2) = @$row;
+LINE:BL$s
+  Domain List = /DOMAIN GROUP:All Domains
+  Line Samples = 2001
+  Line Type = Sample
+  Option = Two Points
+  Point 1 = $p1
+  Point 2 = $p2
+END
+! }
+LINE:SeedLine
+  Domain List = /DOMAIN GROUP:All Domains
+  Line Samples = 40
+  Line Type = Sample
+  Option = Two Points
+  Point 1 = -1.0 [m], -0.75 [m], 0.1 [m]
+  Point 2 = -1.0 [m], 0.45 [m], 0.1 [m]
+END
+
+! @csv = (
+!   ["cp_upper_lower.csv", "/POLYLINE:AirfoilMidLine", "X, Y, Pressure, Pressure Coefficient"],
+!   ["yplus_airfoil.csv", "/POLYLINE:AirfoilMidLine", "X, Y, Yplus, Wall Shear"],
+!   ["bl_profiles_x025.csv", "/LINE:BL025", "Wall Distance x025, Velocity u, Velocity v, Velocity"],
+!   ["bl_profiles_x050.csv", "/LINE:BL050", "Wall Distance x050, Velocity u, Velocity v, Velocity"],
+!   ["bl_profiles_x075.csv", "/LINE:BL075", "Wall Distance x075, Velocity u, Velocity v, Velocity"]);
+! foreach $row (@csv) {
+!   ($file, $loc, $vars) = @$row;
+EXPORT:
+  Export Coord Frame = Global
+  Export File = $outdir/$file
+  Export Geometry = Off
+  Export Node Numbers = Off
+  Export Null Data = On
+  Export Type = Generic
+  Export Units System = Current
+  Export Variable Type = Current
+  Include File Information = Off
+  Include Header = On
+  Location List = $loc
+  Null Token = null
+  Overwrite = On
+  Precision = 8
+  Separator = ", "
+  Variable List = $vars
+  Vector Brackets = ()
+  Vector Display = Scalar
+END
+>export
+! }
+
+! @con = (
+!   ["Pressure Contour", "/PLANE:MidPlane", "Pressure"],
+!   ["Velocity Contour", "/PLANE:MidPlane", "Velocity"],
+!   ["TKE Contour", "/PLANE:MidPlane", "Turbulence Kinetic Energy"],
+!   ["Yplus Contour", "AirfoilWall", "Yplus"]);
+! foreach $row (@con) {
+!   ($name, $loc, $var) = @$row;
+CONTOUR:$name
+  Clip Contour = Off
+  Colour Map = Default Colour Map
+  Colour Scale = Linear
+  Colour Variable = $var
+  Colour Variable Boundary Values = Hybrid
+  Constant Contour Colour = Off
+  Contour Range = Local
+  Domain List = /DOMAIN GROUP:All Domains
+  Draw Contours = Off
+  Fringe Fill = On
+  Lighting = Off
+  Location List = $loc
+  Number of Contours = 41
+  Show Numbers = Off
+END
+>hide /CONTOUR:$name, view=/VIEW:View 1
+! }
+STREAMLINE:Airfoil Streamlines
+  Colour Map = Default Colour Map
+  Colour Mode = Variable
+  Colour Scale = Linear
+  Colour Variable = Velocity
+  Colour Variable Boundary Values = Conservative
+  Domain List = /DOMAIN GROUP:All Domains
+  Draw Streams = On
+  Draw Symbols = Off
+  Location List = /LINE:SeedLine
+  Locator Sampling Method = Vertex
+  Maximum Number of Items = 40
+  Range = Global
+  Reduction or Max Number = Max Number
+  Stream Drawing Mode = Line
+  Streamline Direction = Forward and Backward
+  Streamline Maximum Segments = 10000
+  Streamline Type = 3D Streamline
+  Streamline Width = 2
+  Variable = Velocity
+  Variable Boundary Values = Conservative
+END
+>hide /STREAMLINE:Airfoil Streamlines, view=/VIEW:View 1
+>hide /WIREFRAME:Wireframe, view=/VIEW:View 1
+>hide /PLANE:MidPlane, view=/VIEW:View 1
+>hide /LINE:SeedLine, view=/VIEW:View 1
+! foreach $s ("025", "050", "075") {
+>hide /LINE:BL$s, view=/VIEW:View 1
+! }
+>show /POLYLINE:AirfoilMidLine, view=/VIEW:View 1
+
+! $front = "0, 0, 0, 1";
+! $tilt = "0.5, 0, 0, 0.866025";
+! @fig = (
+!   ["fig_cfx_pressure_contour.png", "/CONTOUR:Pressure Contour", "0.5, 0, 0.1", "1.5", $front],
+!   ["fig_cfx_velocity_contour.png", "/CONTOUR:Velocity Contour", "0.5, 0, 0.1", "1.5", $front],
+!   ["fig_cfx_streamlines.png", "/STREAMLINE:Airfoil Streamlines", "0.5, 0, 0.1", "1.5", $front],
+!   ["fig_cfx_tke_contour.png", "/CONTOUR:TKE Contour", "0.8, 0, 0.1", "1.5", $front],
+!   ["fig_cfx_le_closeup_velocity.png", "/CONTOUR:Velocity Contour", "0.05, 0.01, 0.1", "10", $front],
+!   ["fig_cfx_yplus_contour.png", "/CONTOUR:Yplus Contour", "0.5, 0, 0.1", "1.6", $tilt]);
+! foreach $row (@fig) {
+!   ($file, $obj, $pivot, $scale, $quat) = @$row;
+VIEW:View 1
+  Camera Mode = User Specified
+  Projection = Orthographic
+  CAMERA:
+    Option = Pivot Point and Quaternion
+    Pivot Point = $pivot
+    Scale = $scale
+    Pan = 0, 0
+    Rotation Quaternion = $quat
+  END
+END
+>autolegend plot=$obj, view=VIEW:View 1
+>show $obj, view=/VIEW:View 1
+>update
+HARDCOPY:
+  Antialiasing = On
+  Hardcopy Filename = $outdir/$file
+  Hardcopy Format = png
+  Hardcopy Tolerance = 0.0001
+  Image Height = 1080
+  Image Scale = 100
+  Image Width = 1920
+  Use Screen Size = Off
+  White Background = On
+END
+>print
+>hide $obj, view=/VIEW:View 1
+! }

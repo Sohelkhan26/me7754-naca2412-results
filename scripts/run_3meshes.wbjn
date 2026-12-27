@@ -1,0 +1,49 @@
+import os, shutil, json
+
+configs = [
+    {"level": "coarse", "global_size": 0.65, "boi_size": 0.055, "airfoil_ndiv": 96,  "bias_factor": 4.0, "curv_angle": 8.0, "n_span": 4},
+    {"level": "medium", "global_size": 0.43, "boi_size": 0.033, "airfoil_ndiv": 150, "bias_factor": 4.0, "curv_angle": 6.0, "n_span": 4},
+    {"level": "fine",   "global_size": 0.29, "boi_size": 0.022, "airfoil_ndiv": 225, "bias_factor": 4.0, "curv_angle": 4.0, "n_span": 4},
+]
+
+ccl_body = open(r"D:\ME7754\cfx_naca2412_setup_v2.ccl").read()
+
+for cfg in configs:
+    lvl = cfg["level"]
+    with open(r"C:\ME7754_tmp\current_mesh_cfg.json", "w") as fp:
+        json.dump(cfg, fp)
+
+    wb_dir = r"C:\ME7754_tmp\wb_%s" % lvl
+    wbpj = wb_dir + r"\naca2412_%s.wbpj" % lvl
+    if os.path.isdir(wb_dir):
+        shutil.rmtree(wb_dir)
+    os.makedirs(wb_dir)
+
+    Open(FilePath=r"D:\ME7754\geom\naca2412_geom.wbpj")
+    sys1 = GetAllSystems()[0]
+    mesh = sys1.GetContainer(ComponentName="Mesh")
+    mesh.Edit()
+    mesh.SendCommand(Language="Python", Command=open(r"C:\ME7754_tmp\make_mesh_param.py").read())
+    mesh.Exit()
+
+    Save(FilePath=wbpj, Overwrite=True)
+    meshComp = sys1.GetComponent(Name="Mesh")
+    meshComp.Update(AllDependencies=True)
+
+    setup = sys1.GetContainer(ComponentName="Setup")
+    setup.Edit()
+    setup.SendCommand(Command=">delete /FLOW:Flow Analysis 1/DOMAIN:Default Domain\n" + ccl_body)
+    setup.Exit()
+    setupComp = sys1.GetComponent(Name="Setup")
+    setupComp.Update(AllDependencies=True)
+    solComp = sys1.GetComponent(Name="Solution")
+    solComp.Refresh()
+    Save(Overwrite=True)
+
+    # Copy generated .def into D:\ME7754\results\<lvl>\
+    res_dir = r"D:\ME7754\results\%s" % lvl
+    if not os.path.isdir(res_dir):
+        os.makedirs(res_dir)
+    def_src = os.path.join(wb_dir, "naca2412_%s_files" % lvl, "dp0", "CFX", "CFX", "Fluid Flow CFX.def")
+    def_dst = os.path.join(res_dir, "naca2412_%s.def" % lvl)
+    shutil.copy2(def_src, def_dst)

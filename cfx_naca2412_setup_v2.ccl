@@ -1,0 +1,284 @@
+# ME7754 Q2 - NACA 2412, alpha = 6 deg, SST, steady, isothermal air at 24 C
+# IMPORT: CFX-Pre > import the mesh FIRST > File > Import > CCL > Append.
+#   If "Default Domain" already owns SOLID_FLUID, delete it before importing.
+#   Solver Manager: tick Double Precision (wall cells have high aspect ratio).
+# CEL NOTES
+#  - force_x() is the TOTAL force (pressure + viscous). CFX has no
+#    force_x_norm() or force_x_tang(). forceNorm is force per unit LENGTH.
+#  - areaInt_x(p) is the pressure force. CFX-Pre rejects expressions as
+#    operands, so areaInt(p*Normal X) is valid only in CFD-Post.
+#  - Viscous force = total - pressure. Check the split against "Pressure Force
+#    On Walls" and "Viscous Force On Walls" in the .out file, and report those.
+#  - p is relative to the 101325 Pa reference pressure.
+LIBRARY:
+  CEL:
+    EXPRESSIONS:
+      AoA = 6.0 [deg]
+      Uinf = 18.0 [m s^-1]
+      UxInf = 17.901394 [m s^-1]
+      UyInf = 1.881512 [m s^-1]
+      rhoInf = 1.187876 [kg m^-3]
+      ChordC = 1.0 [m]
+      SpanB = 0.2 [m]
+      RefArea = ChordC*SpanB
+      qDyn = 0.5*rhoInf*Uinf^2
+      ForceX = force_x()@AirfoilWall
+      ForceY = force_y()@AirfoilWall
+      ForceXPress = areaInt_x(p)@AirfoilWall
+      ForceYPress = areaInt_y(p)@AirfoilWall
+      ForceXVisc = ForceX - ForceXPress
+      ForceYVisc = ForceY - ForceYPress
+      LiftForce = ForceY*cos(AoA) - ForceX*sin(AoA)
+      DragForce = ForceX*cos(AoA) + ForceY*sin(AoA)
+      DragPress = ForceXPress*cos(AoA) + ForceYPress*sin(AoA)
+      DragVisc = ForceXVisc*cos(AoA) + ForceYVisc*sin(AoA)
+      CL = LiftForce/(qDyn*RefArea)
+      CD = DragForce/(qDyn*RefArea)
+      CDp = DragPress/(qDyn*RefArea)
+      CDv = DragVisc/(qDyn*RefArea)
+      LDratio = CL/CD
+      CpExpr = p/qDyn
+      WallYplusAvg = areaAve(yplus)@AirfoilWall
+      WallYplusMax = maxVal(yplus)@AirfoilWall
+      MdotRef = rhoInf*UxInf*24.0 [m]*SpanB
+      MassImbalPct = 100*abs(massFlow()@Inlet + massFlow()@Outlet)/MdotRef
+    END
+  END
+  MATERIAL: Air at 24 C
+    Material Group = User
+    Option = Pure Substance
+    Thermodynamic State = Gas
+    PROPERTIES:
+      Option = General Material
+      EQUATION OF STATE:
+        Density = 1.187876 [kg m^-3]
+        Molar Mass = 28.96 [kg kmol^-1]
+        Option = Value
+      END
+      SPECIFIC HEAT CAPACITY:
+        Option = Value
+        Specific Heat Capacity = 1006.0 [J kg^-1 K^-1]
+        Specific Heat Type = Constant Pressure
+      END
+      REFERENCE STATE:
+        Option = Specified Point
+        Reference Pressure = 101325 [Pa]
+        Reference Specific Enthalpy = 0.0 [J/kg]
+        Reference Specific Entropy = 0.0 [J/kg/K]
+        Reference Temperature = 297.15 [K]
+      END
+      DYNAMIC VISCOSITY:
+        Dynamic Viscosity = 1.832400E-05 [kg m^-1 s^-1]
+        Option = Value
+      END
+      THERMAL CONDUCTIVITY:
+        Option = Value
+        Thermal Conductivity = 0.0259 [W m^-1 K^-1]
+      END
+    END
+  END
+END
+FLOW: Flow Analysis 1
+  SOLUTION UNITS:
+    Angle Units = [rad]
+    Length Units = [m]
+    Mass Units = [kg]
+    Solid Angle Units = [sr]
+    Temperature Units = [K]
+    Time Units = [s]
+  END
+  ANALYSIS TYPE:
+    Option = Steady State
+    EXTERNAL SOLVER COUPLING:
+      Option = None
+    END
+  END
+  DOMAIN: AirDomain
+    Coord Frame = Coord 0
+    Domain Type = Fluid
+    Location = SOLID_FLUID
+    # At 6 deg the top face of INLET sees OUTFLOW. A velocity-specified CFX
+    # inlet permits this: no artificial walls are built. Keep the Cartesian
+    # velocity option here; pressure or mass flow options would build walls.
+    BOUNDARY: Inlet
+      Boundary Type = INLET
+      Location = INLET
+      BOUNDARY CONDITIONS:
+        FLOW REGIME:
+          Option = Subsonic
+        END
+        MASS AND MOMENTUM:
+          Option = Cartesian Velocity Components
+          U = 17.901394 [m s^-1]
+          V = 1.881512 [m s^-1]
+          W = 0.0 [m s^-1]
+        END
+        TURBULENCE:
+          Option = Medium Intensity and Eddy Viscosity Ratio
+        END
+      END
+    END
+    BOUNDARY: Outlet
+      Boundary Type = OUTLET
+      Location = OUTLET
+      BOUNDARY CONDITIONS:
+        FLOW REGIME:
+          Option = Subsonic
+        END
+        MASS AND MOMENTUM:
+          Option = Average Static Pressure
+          Pressure Profile Blend = 0.05
+          Relative Pressure = 0 [Pa]
+        END
+        PRESSURE AVERAGING:
+          Option = Average Over Whole Outlet
+        END
+      END
+    END
+    BOUNDARY: AirfoilWall
+      Boundary Type = WALL
+      Location = AIRFOIL
+      BOUNDARY CONDITIONS:
+        MASS AND MOMENTUM:
+          Option = No Slip Wall
+        END
+        WALL ROUGHNESS:
+          Option = Smooth Wall
+        END
+      END
+    END
+    BOUNDARY: SymmetrySides
+      Boundary Type = SYMMETRY
+      Location = SYMMETRY_SIDES
+    END
+    DOMAIN MODELS:
+      BUOYANCY MODEL:
+        Option = Non Buoyant
+      END
+      DOMAIN MOTION:
+        Option = Stationary
+      END
+      MESH DEFORMATION:
+        Option = None
+      END
+      REFERENCE PRESSURE:
+        Reference Pressure = 101325 [Pa]
+      END
+    END
+    FLUID DEFINITION: Fluid 1
+      Material = Air at 24 C
+      Option = Material Library
+      MORPHOLOGY:
+        Option = Continuous Fluid
+      END
+    END
+    FLUID MODELS:
+      COMBUSTION MODEL:
+        Option = None
+      END
+      HEAT TRANSFER MODEL:
+        Fluid Temperature = 297.15 [K]
+        Option = Isothermal
+      END
+      THERMAL RADIATION MODEL:
+        Option = None
+      END
+      TURBULENCE MODEL:
+        Option = SST
+      END
+      TURBULENT WALL FUNCTIONS:
+        Option = Automatic
+      END
+    END
+  END
+  INITIALISATION:
+    Option = Automatic
+    INITIAL CONDITIONS:
+      Velocity Type = Cartesian
+      CARTESIAN VELOCITY COMPONENTS:
+        Option = Automatic with Value
+        U = 17.901394 [m s^-1]
+        V = 1.881512 [m s^-1]
+        W = 0.0 [m s^-1]
+      END
+      STATIC PRESSURE:
+        Option = Automatic with Value
+        Relative Pressure = 0 [Pa]
+      END
+      TURBULENCE INITIAL CONDITIONS:
+        Option = Medium Intensity and Eddy Viscosity Ratio
+      END
+    END
+  END
+  OUTPUT CONTROL:
+    MONITOR OBJECTS:
+      MONITOR BALANCES:
+        Option = Full
+      END
+      MONITOR FORCES:
+        Option = Full
+      END
+      MONITOR PARTICLES:
+        Option = Full
+      END
+      MONITOR POINT: Mon CL
+        Expression Value = CL
+        Option = Expression
+      END
+      MONITOR POINT: Mon CD
+        Expression Value = CD
+        Option = Expression
+      END
+      MONITOR POINT: Mon CDp
+        Expression Value = CDp
+        Option = Expression
+      END
+      MONITOR POINT: Mon CDv
+        Expression Value = CDv
+        Option = Expression
+      END
+      # "yplus" is the CFX short name of Solver Yplus. If your release rejects
+      # it, use "yplusstd" (short name of Yplus) in the two WallYplus
+      # expressions, or delete this monitor. Report y+ from CFD-Post.
+      MONITOR POINT: Mon YplusMax
+        Expression Value = WallYplusMax
+        Option = Expression
+      END
+      MONITOR POINT: Mon MassImbalance
+        Expression Value = MassImbalPct
+        Option = Expression
+      END
+      MONITOR RESIDUALS:
+        Option = Full
+      END
+      MONITOR TOTALS:
+        Option = Full
+      END
+    END
+    RESULTS:
+      File Compression Level = Default
+      Option = Standard
+    END
+  END
+  SOLVER CONTROL:
+    Turbulence Numerics = High Resolution
+    ADVECTION SCHEME:
+      Option = High Resolution
+    END
+    CONVERGENCE CONTROL:
+      Length Scale Option = Conservative
+      Maximum Number of Iterations = 1000
+      Minimum Number of Iterations = 1
+      Timescale Control = Auto Timescale
+      Timescale Factor = 1.0
+    END
+    CONVERGENCE CRITERIA:
+      Conservation Target = 0.001
+      Residual Target = 1.0E-6
+      Residual Type = RMS
+    END
+    DYNAMIC MODEL CONTROL:
+      Global Dynamic Model Control = On
+    END
+  END
+END

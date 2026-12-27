@@ -1,0 +1,32 @@
+import os, shutil, traceback
+
+log = []
+try:
+    Open(FilePath=r"C:\ME7754_tmp\wb_fine\naca2412_fine.wbpj")
+    sys1 = GetAllSystems()[0]
+    sol = sys1.GetContainer(ComponentName="Solution")
+    log.append("sol attrs: " + ", ".join([x for x in dir(sol) if not x.startswith("_")]))
+    # Check if ImportResults or UpdateSolution exists
+    # Note: we can also inspect Archive doc
+    log.append("Archive doc: " + str(Archive.__doc__))
+    # Try Archive with IncludeExternalFiles=True (or fallback if different arg name)
+    # First save project to a clean path with fine results copied if supported, or archive directly
+    try:
+        sol.SetFile(FilePath=r"D:\ME7754\results\fine\naca2412_fine_001.res")
+        log.append("sol.SetFile succeeded")
+    except Exception as se:
+        log.append("sol.SetFile skipped: " + str(se))
+
+    # Archive to D:\ME7754\ME7754_NACA2412_CFX.wbpz
+    try:
+        Archive(FilePath=r"D:\ME7754\ME7754_NACA2412_CFX.wbpz", IncludeExternalFiles=True)
+        log.append("Archive(IncludeExternalFiles=True) succeeded!")
+    except Exception as ae:
+        log.append("Archive err 1: " + str(ae))
+        Archive(FilePath=r"D:\ME7754\ME7754_NACA2412_CFX.wbpz", IncludeUserFiles=True)
+        log.append("Archive(IncludeUserFiles=True) succeeded!")
+except Exception:
+    log.append("ERR:\n" + traceback.format_exc())
+
+with open(r"C:\ME7754_tmp\archive_log.txt", "w") as f:
+    f.write("\n".join(log))

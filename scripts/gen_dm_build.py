@@ -1,0 +1,80 @@
+import os
+
+pts1, pts2 = [], []
+with open(r"D:\ME7754\geom\naca2412_dm_coords.txt") as f:
+    for line in f:
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        g, idx, x, y, z = line.split()
+        if g == "1":
+            pts1.append((float(x), float(y)))
+        else:
+            pts2.append((float(x), float(y)))
+
+lines = []
+lines.append('var fso = new ActiveXObject("Scripting.FileSystemObject");')
+lines.append('var logf = fso.CreateTextFile("C:\\\\ME7754_tmp\\\\dm_build_log.txt", true);')
+lines.append('try {')
+lines.append('  agb.SetSessionUnits(ag.c.UnitMeter, ag.c.UnitDegree, ag.c.No);')
+lines.append('  var pl = ag.m.GetXYPlane();')
+lines.append('  // 1. C-domain Sketch')
+lines.append('  var sk1 = pl.NewSketch();')
+lines.append('  sk1.Name = "C_Domain_Sketch";')
+lines.append('  sk1.ArcCtrEdge(0.0, 0.0, 0.0, 12.0, 0.0, -12.0);')
+lines.append('  sk1.Line(0.0, -12.0, 21.0, -12.0);')
+lines.append('  sk1.Line(21.0, -12.0, 21.0, 12.0);')
+lines.append('  sk1.Line(21.0, 12.0, 0.0, 12.0);')
+lines.append('  agb.Regen();')
+lines.append('  var ext1 = ag.gui.CreateExtrusion();')
+lines.append('  ext1.PutBaseObject(sk1);')
+lines.append('  ext1.Operation = ag.c.Add;')
+lines.append('  ext1.Direction = ag.c.DirNormal;')
+lines.append('  ext1.Depth = 0.2;')
+lines.append('  ag.gui.Commit();')
+lines.append('  ag.gui.Regen();')
+lines.append('  logf.WriteLine("After C-domain: bodies=" + ag.m.getBodyCount() + " faces=" + ag.m.getFaceCount());')
+lines.append('  // 2. NACA 2412 Aerofoil Cut Sketch')
+lines.append('  var sk2 = pl.NewSketch();')
+lines.append('  sk2.Name = "NACA2412_Sketch";')
+lines.append('  var sp1 = sk2.SplineBegin();')
+for x, y in pts1:
+    lines.append(f'  sp1.SplineXY({x:.9f}, {y:.9f});')
+lines.append('  sp1.SplineFitPtEnd();')
+lines.append('  var sp2 = sk2.SplineBegin();')
+for x, y in pts2:
+    lines.append(f'  sp2.SplineXY({x:.9f}, {y:.9f});')
+lines.append('  sp2.SplineFitPtEnd();')
+lines.append('  agb.Regen();')
+lines.append('  var ext2 = ag.gui.CreateExtrusion();')
+lines.append('  ext2.PutBaseObject(sk2);')
+lines.append('  ext2.Operation = ag.c.Cut;')
+lines.append('  ext2.Direction = ag.c.DirNormal;')
+lines.append('  ext2.Depth = 0.2;')
+lines.append('  ag.gui.Commit();')
+lines.append('  ag.gui.Regen();')
+lines.append('  logf.WriteLine("After Airfoil Cut: bodies=" + ag.m.getBodyCount() + " faces=" + ag.m.getFaceCount());')
+lines.append('  // 3. BOI_WAKE Frozen Body')
+lines.append('  var sk3 = pl.NewSketch();')
+lines.append('  sk3.Name = "BOI_Wake_Sketch";')
+lines.append('  sk3.Line(-0.5, -1.5, 6.0, -1.5);')
+lines.append('  sk3.Line(6.0, -1.5, 6.0, 2.0);')
+lines.append('  sk3.Line(6.0, 2.0, -0.5, 2.0);')
+lines.append('  sk3.Line(-0.5, 2.0, -0.5, -1.5);')
+lines.append('  agb.Regen();')
+lines.append('  var ext3 = ag.gui.CreateExtrusion();')
+lines.append('  ext3.PutBaseObject(sk3);')
+lines.append('  ext3.Operation = ag.c.Frozen;')
+lines.append('  ext3.Direction = ag.c.DirNormal;')
+lines.append('  ext3.Depth = 0.2;')
+lines.append('  ag.gui.Commit();')
+lines.append('  ag.gui.Regen();')
+lines.append('  logf.WriteLine("After BOI Frozen: bodies=" + ag.m.getBodyCount() + " faces=" + ag.m.getFaceCount());')
+lines.append('} catch (e) {')
+lines.append('  logf.WriteLine("ERR: " + e.message + " (" + e.description + ")");')
+lines.append('}')
+lines.append('logf.Close();')
+
+with open(r"C:\ME7754_tmp\build_naca_dm.js", "w") as f:
+    f.write("\n".join(lines))
+print("Generated C:\\ME7754_tmp\\build_naca_dm.js")

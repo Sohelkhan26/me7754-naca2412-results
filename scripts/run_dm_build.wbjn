@@ -1,0 +1,6 @@
+sys1 = GetTemplate(TemplateName="Fluid Flow (CFX)").CreateSystem()
+geom = sys1.GetContainer(ComponentName="Geometry")
+geom.Edit(IsSpaceClaimGeometry=False)
+geom.SendCommand(Language="Javascript", Command=open(r"C:\ME7754_tmp\build_naca_dm.js").read())
+geom.Exit()
+Save(FilePath=r"D:\ME7754\geom\naca2412_geom.wbpj", Overwrite=True)

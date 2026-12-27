@@ -1,0 +1,12 @@
+# Ignore heavy ANSYS binary & project files
+*.res
+*.def
+*.cfx
+*.wbpz
+*.bak
+*.wbpj
+*.agdb
+*.cmdb
+*.mshdb
+*_files/
+__pycache__/
